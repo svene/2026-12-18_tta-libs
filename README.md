@@ -9,7 +9,7 @@ has the same version.
 | `tta-validation-processor` | The annotation processor that generates `ParsedXxx` and `XxxConstraints` for a `@DomainValue`   |
 | `tta-http`                 | RFC 9457 problem details: `ProblemDetail`, `ProblemResponse`, `ProblemType`                     |
 
-Java 21 or later. Every jar carries a Jandex index, so Quarkus finds its classes without extra configuration.
+Java 25 or later. Every jar carries a Jandex index, so Quarkus finds its classes without extra configuration.
 
 ## Setup (Maven)
 
