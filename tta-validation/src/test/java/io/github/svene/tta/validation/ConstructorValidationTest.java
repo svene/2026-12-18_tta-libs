@@ -1,0 +1,79 @@
+package io.github.svene.tta.validation;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ConstructorValidationTest {
+
+	record Table(@NotBlank String name, @Positive int seats) {
+	}
+
+	private static final Constructor<Table> CANONICAL =
+		ConstructorValidation.declaredConstructor(Table.class, String.class, int.class);
+
+	@Test
+	void theValidatorIsNotBuiltWhenTheClassIsInitialized() throws Exception {
+		// A fresh class loader that sees the validation API but no provider: initializing the class must not
+		// look for one (a Validator built in a static initializer breaks native images, HV000064).
+		try (var loader = new java.net.URLClassLoader(new java.net.URL[]{
+			ConstructorValidation.class.getProtectionDomain().getCodeSource().getLocation(),
+			jakarta.validation.Validator.class.getProtectionDomain().getCodeSource().getLocation()}, null)) {
+			Class<?> fresh = Class.forName(ConstructorValidation.class.getName(), true, loader);
+			Field validator = fresh.getDeclaredField("validator");
+			validator.setAccessible(true);
+			assertThat(validator.get(null)).isNull();
+		}
+	}
+
+	@Test
+	void validatesParametersWithoutInvokingTheConstructor() {
+		assertThat(FieldViolation.of(ConstructorValidation.validateParameters(CANONICAL, "", 0))).containsExactly(
+			new FieldViolation(List.of("name"), "must not be blank"),
+			new FieldViolation(List.of("seats"), "must be greater than 0"));
+		assertThat(ConstructorValidation.validateParameters(CANONICAL, "window", 2)).isEmpty();
+	}
+
+	@Test
+	void requireValidNamesEveryViolationInOrder() {
+		assertThatThrownBy(() -> ConstructorValidation.requireValid(CANONICAL, " ", -1))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("name: must not be blank; seats: must be greater than 0");
+		ConstructorValidation.requireValid(CANONICAL, "window", 2);
+	}
+
+	@Test
+	void describesTheConstraints() {
+		assertThat(ConstructorValidation.describe(CANONICAL).getParameterDescriptors())
+			.extracting(p -> p.getName()).containsExactly("name", "seats");
+	}
+
+	@Test
+	void aMissingConstructorIsAProgrammingError() {
+		assertThatThrownBy(() -> ConstructorValidation.declaredConstructor(Table.class, String.class))
+			.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void checkComponentsAcceptsTheRecordAsItIs() {
+		ConstructorValidation.checkComponents(Table.class, "TableConstraints", List.of("name", "seats"),
+			List.of(String.class, int.class));
+	}
+
+	@Test
+	void checkComponentsFailsLoudOnStaleCode() {
+		assertThatThrownBy(() -> ConstructorValidation.checkComponents(Table.class, "TableConstraints",
+			List.of("seats", "name"), List.of(int.class, String.class)))
+			.isInstanceOf(StaleGeneratedCodeError.class)
+			.isInstanceOf(IncompatibleClassChangeError.class)
+			.hasMessageStartingWith("TableConstraints was generated for Table(int seats, String name), but the record "
+				+ "is now Table(String name, int seats). The generated code is stale: rebuild");
+	}
+}
