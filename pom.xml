@@ -247,7 +247,7 @@
               </execution>
             </executions>
             <configuration>
-              <!-- CI passes the key and its passphrase through the environment (MAVEN_GPG_KEY, MAVEN_GPG_PASSPHRASE) -->
+              <!-- Locally gpg signs. CI signs with -Dgpg.signer=bc, which reads MAVEN_GPG_KEY and MAVEN_GPG_PASSPHRASE -->
               <bestPractices>true</bestPractices>
             </configuration>
           </plugin>

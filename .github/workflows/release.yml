@@ -19,7 +19,8 @@ jobs:
           path: ~/.m2/repository
           key: m2-${{ hashFiles('**/pom.xml') }}
           restore-keys: m2-
-      - run: mvn -B -Prelease deploy
+      # signer=bc: the Bouncy Castle signer reads the key from MAVEN_GPG_KEY; the default signer calls gpg, which has no key here
+      - run: mvn -B -Prelease deploy -Dgpg.signer=bc
         env:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
