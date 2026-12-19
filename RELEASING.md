@@ -34,6 +34,25 @@ automatically (`autoPublish=false`): you publish them on https://central.sonatyp
    - `GPG_PRIVATE_KEY`: the output of `gpg --armor --export-secret-keys <KEY_ID>`.
    - `GPG_PASSPHRASE`: the key's passphrase.
 
+## Before a release: try the snapshot in the Scaffolder
+
+A version on Maven Central can't be changed, so first try the change in the
+[Scaffolder](https://github.com/svene/2026-11-29_tta-scaffolder) as a local snapshot:
+
+1. Here, `mvn install` puts the current `X.Y.Z-SNAPSHOT` into `~/.m2`.
+2. In the Scaffolder, run each state that the change affects against it:
+
+   ```
+   MAVEN_ARGS="-Dtta-libs.version=X.Y.Z-SNAPSHOT" bin/matrix <state>
+   ```
+
+   Generated projects take the version of all the libraries from the property `tta-libs.version`, so no template
+   changes.
+3. If something is missing, fix it here and repeat.
+4. Release only once those states pass.
+
+`~/.m2` holds one build per snapshot version: if two branches install the same one, the last wins.
+
 ## A release
 
 ```
