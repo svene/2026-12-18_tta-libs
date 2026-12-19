@@ -79,6 +79,28 @@ class ProblemTest {
 	}
 
 	@Test
+	void anErrorCarriesTheViolationsCodeAndTypedParameters() throws Exception {
+		List<ProblemDetail.Error> errors = ProblemResponse.errors(List.of(
+			new FieldViolation(List.of("persons"), "must be less than or equal to 2000",
+				"jakarta.validation.constraints.Max.message", Map.of("value", 2000L)),
+			new FieldViolation(List.of("name"), "must not be blank",
+				"jakarta.validation.constraints.NotBlank.message", Map.of())));
+
+		assertThat(new ObjectMapper().writeValueAsString(errors)).isEqualTo(
+			"[{\"detail\":\"must not be blank\",\"pointer\":\"#/name\","
+				+ "\"code\":\"jakarta.validation.constraints.NotBlank.message\",\"params\":{}},"
+				+ "{\"detail\":\"must be less than or equal to 2000\",\"pointer\":\"#/persons\","
+				+ "\"code\":\"jakarta.validation.constraints.Max.message\",\"params\":{\"value\":2000}}]");
+	}
+
+	@Test
+	void theLoggedTextOfAnErrorHasNoCode() {
+		assertThat(Map.of("errors", List.of(
+			new ProblemDetail.Error("must be less than 9", "#/persons", "Max.message", Map.of("value", 9)))))
+			.hasToString("{errors=[Error[detail=must be less than 9, pointer=#/persons]]}");
+	}
+
+	@Test
 	void anEmptyExtensionMapIsLeftOut() throws Exception {
 		ProblemDetail body = new ProblemDetail(URI.create("about:blank"), "Not Found", 404, null, null, Map.of());
 

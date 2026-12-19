@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,8 +39,10 @@ class EverythingTest {
 			null, null, null);
 
 		assertThat(FieldViolation.of(((ParsedEverything.Invalid) parsed).violations())).containsExactly(
-			new FieldViolation(List.of("i"), "must not be null"),
-			new FieldViolation(List.of("l"), "must not be null"));
+			new FieldViolation(List.of("i"), "must not be null",
+				"jakarta.validation.constraints.NotNull.message", Map.of()),
+			new FieldViolation(List.of("l"), "must not be null",
+				"jakarta.validation.constraints.NotNull.message", Map.of()));
 	}
 
 	@Test
@@ -48,7 +51,8 @@ class EverythingTest {
 			null, null, null, null);
 
 		assertThat(FieldViolation.of(((ParsedEverything.Invalid) parsed).violations())).containsExactly(
-			new FieldViolation(List.of("text"), "size must be between 0 and 5"));
+			new FieldViolation(List.of("text"), "size must be between 0 and 5",
+				"jakarta.validation.constraints.Size.message", Map.of("min", 0, "max", 5)));
 	}
 
 	@Test

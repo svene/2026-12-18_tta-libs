@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,7 +21,8 @@ class TrickyTest {
 		ParsedTricky parsed = Tricky.parse(List.of(), new Tricky.Set(1));
 
 		assertThat(FieldViolation.of(((ParsedTricky.Invalid) parsed).violations())).containsExactly(
-			new FieldViolation(List.of("violations"), "must not be empty"));
+			new FieldViolation(List.of("violations"), "must not be empty",
+				"jakarta.validation.constraints.NotEmpty.message", Map.of()));
 	}
 
 	/**

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,8 +37,10 @@ class ConstructorValidationTest {
 	@Test
 	void validatesParametersWithoutInvokingTheConstructor() {
 		assertThat(FieldViolation.of(ConstructorValidation.validateParameters(CANONICAL, "", 0))).containsExactly(
-			new FieldViolation(List.of("name"), "must not be blank"),
-			new FieldViolation(List.of("seats"), "must be greater than 0"));
+			new FieldViolation(List.of("name"), "must not be blank",
+				"jakarta.validation.constraints.NotBlank.message", Map.of()),
+			new FieldViolation(List.of("seats"), "must be greater than 0",
+				"jakarta.validation.constraints.Positive.message", Map.of()));
 		assertThat(ConstructorValidation.validateParameters(CANONICAL, "window", 2)).isEmpty();
 	}
 

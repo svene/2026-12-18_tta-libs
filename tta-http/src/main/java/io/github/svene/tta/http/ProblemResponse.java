@@ -71,7 +71,7 @@ public final class ProblemResponse {
 	/** The {@code errors} of invalid input, sorted by pointer, then detail. */
 	static List<ProblemDetail.Error> errors(List<FieldViolation> violations) {
 		return violations.stream()
-			.map(v -> new ProblemDetail.Error(v.message(), pointer(v.path())))
+			.map(v -> new ProblemDetail.Error(v.message(), pointer(v.path()), v.code(), v.params()))
 			.sorted(ORDER)
 			.toList();
 	}

@@ -28,12 +28,44 @@ public record ProblemDetail(URI type, String title, int status, String detail, U
                             @JsonAnyGetter Map<String, Object> extensions) {
 
 	/**
-	 * One entry of {@code errors}: a violation's message and a JSON Pointer (URI fragment) to the offending value.
+	 * One entry of {@code errors}: a violation's message, a JSON Pointer (URI fragment) to the offending value, and the
+	 * Message code with its parameters, from which a UI makes the text in the user's language. Without a code, both
+	 * {@code code} and {@code params} are left out of the JSON; with one, {@code params} is always there, if only as
+	 * {@code {}}.
 	 *
-	 * @param detail  the violation's message
+	 * @param detail  the violation's message, in English
 	 * @param pointer the JSON Pointer, e.g. {@code #/persons}
+	 * @param code    the Message code, e.g. {@code jakarta.validation.constraints.Max.message}; null for none
+	 * @param params  the code's parameters, e.g. {@code value: 2000}; null without a code
 	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	@RegisterForReflection
-	public record Error(String detail, String pointer) {
+	public record Error(String detail, String pointer, String code, Map<String, Object> params) {
+
+		/** Keeps {@code params} null exactly when there is no code. */
+		public Error {
+			params = code == null ? null : params == null ? Map.of() : params;
+		}
+
+		/**
+		 * An error without a Message code.
+		 *
+		 * @param detail  the violation's message
+		 * @param pointer the JSON Pointer, e.g. {@code #/persons}
+		 */
+		public Error(String detail, String pointer) {
+			this(detail, pointer, null, null);
+		}
+
+		/**
+		 * The message and the pointer only: {@link ProblemResponse} logs the errors, and a log line has no use for the
+		 * code.
+		 *
+		 * @return e.g. {@code Error[detail=must not be blank, pointer=#/name]}
+		 */
+		@Override
+		public String toString() {
+			return "Error[detail=" + detail + ", pointer=" + pointer + "]";
+		}
 	}
 }

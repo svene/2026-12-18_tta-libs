@@ -4,6 +4,7 @@ import io.github.svene.tta.validation.FieldViolation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,8 +22,10 @@ class ReservationTest {
 
 		assertThat(parsed).isInstanceOf(ParsedReservation.Invalid.class);
 		assertThat(FieldViolation.of(((ParsedReservation.Invalid) parsed).violations())).containsExactly(
-			new FieldViolation(List.of("name"), "must not be blank"),
-			new FieldViolation(List.of("persons"), "must be greater than 0"));
+			new FieldViolation(List.of("name"), "must not be blank",
+				"jakarta.validation.constraints.NotBlank.message", Map.of()),
+			new FieldViolation(List.of("persons"), "must be greater than 0",
+				"jakarta.validation.constraints.Positive.message", Map.of()));
 	}
 
 	@Test
@@ -40,13 +43,15 @@ class ReservationTest {
 	@Test
 	void blankTextIsReportedOnlyAsBlank() {
 		assertThat(violations(Reservation.parse("Ada", " "))).containsExactly(
-			new FieldViolation(List.of("persons"), "must not be blank"));
+			new FieldViolation(List.of("persons"), "must not be blank",
+				"jakarta.validation.constraints.NotBlank.message", Map.of()));
 	}
 
 	@Test
 	void convertedTextMustMeetTheComponentsConstraints() {
 		assertThat(violations(Reservation.parse("Ada", "0"))).containsExactly(
-			new FieldViolation(List.of("persons"), "must be greater than 0"));
+			new FieldViolation(List.of("persons"), "must be greater than 0",
+				"jakarta.validation.constraints.Positive.message", Map.of()));
 	}
 
 	@Test

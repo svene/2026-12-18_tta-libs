@@ -5,7 +5,7 @@ has the same version.
 
 | Module                     | What it holds                                                                                   |
 |----------------------------|-------------------------------------------------------------------------------------------------|
-| `tta-validation`           | `@DomainValue`, `@TextForm`, `ConstructorValidation`, `FieldViolation`: "parse, don't validate" |
+| `tta-validation`           | `@DomainValue`, `@TextForm`, `ConstructorValidation`, `FieldViolation`, `MessageCode`: "parse, don't validate" |
 | `tta-validation-processor` | The annotation processor that generates `ParsedXxx` and `XxxConstraints` for a `@DomainValue`   |
 | `tta-http`                 | RFC 9457 problem details: `ProblemDetail`, `ProblemResponse`, `ProblemType`                     |
 | `tta-i18n`                 | Build-time generators for Message catalogs: validation messages as MessageFormat 2, code types  |
@@ -102,6 +102,26 @@ The records keep their one-line `parse` delegates, so callers and the IDE see a 
 
 `FieldViolation.of(invalid.violations())` turns violations into paths and messages, sorted, for any boundary.
 
+### Message codes
+
+A `FieldViolation` also has the message as data, so a UI can write it in the user's language:
+
+- `code`: the validation library's own message key without braces, e.g. `jakarta.validation.constraints.Max.message`.
+  It is null for a message written out in the annotation, such as `"must be a number"`. To give such a message a code,
+  use a key of your own, `"{shop.Number.message}"`, with its English text in `ValidationMessages.properties`.
+- `params`: the constraint's attributes, without `message`, `groups` and `payload`, e.g. `value: 2000`. Two more are not
+  attributes: `validatedValue`, the rejected value, for `LuhnCheck`, `Mod10Check` and `Mod11Check`; and `duration`,
+  ISO 8601, for `DurationMin` and `DurationMax`.
+
+Parameters are typed and never formatted: numbers, booleans, strings and lists of these. An enum constant is its name.
+A value that is text in the annotation, such as `@DecimalMax("9.50")`, stays text.
+
+`MessageCode.of(constraintDescriptor)` gives the same code and parameters without a violation, e.g. for a form's view
+model, with the descriptors from `ConstructorValidation.describe(constructor)`. It has no `validatedValue`, as only a
+violation has one.
+
+`toString()` leaves out the code and the parameters, so log lines stay short and in English.
+
 ### Compile-time checks
 
 Each check below is a compile error on the line at fault, and only that one. The processor still writes the files
@@ -171,6 +191,18 @@ public enum ShopProblem implements ProblemType {
     public int status() { return 409; }
     public URI uri(String base) { return ProblemType.uri(base, "table-not-occupied"); }
     public String title() { return "Table not occupied"; }
+}
+```
+
+Each entry of an invalid input's `errors` has the violation's Message code and parameters next to the English `detail`.
+Without a code, both members are left out:
+
+```json
+{
+  "detail": "must be less than or equal to 2000",
+  "pointer": "#/persons",
+  "code": "jakarta.validation.constraints.Max.message",
+  "params": { "value": 2000 }
 }
 ```
 

@@ -5,30 +5,47 @@ import jakarta.validation.ElementKind;
 import jakarta.validation.Path;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 /**
  * One violation of a {@code parse()} as the boundaries report it: the path to the offending value from the input's
  * root (e.g. {@code [persons]} for {@code Reservation.persons}, {@code [items, 1, quantity]} for an item of a list)
- * and its message. Every receiver maps its {@code Invalid} through {@link #of}, so all boundaries name values the same
+ * and its message, in English and as a Message code with its parameters. Every receiver maps its {@code Invalid} through {@link #of}, so all boundaries name values the same
  * way and in the same order: forms and the Kafka log use the {@link #field()}, the JSON API the whole path as a JSON
  * Pointer.
  *
  * @param path    the names from the input's root to the offending value; empty for the whole input
- * @param message the violation's message
+ * @param message the violation's message, in English
+ * @param code    the Message code, e.g. {@code jakarta.validation.constraints.Max.message}; null if the message is
+ *                written out in the annotation
+ * @param params  the code's parameters, as {@link MessageCode} describes them; empty without a code
  */
-public record FieldViolation(List<String> path, String message) {
+public record FieldViolation(List<String> path, String message, String code, Map<String, Object> params) {
 
 	private static final Comparator<FieldViolation> ORDER =
 		Comparator.comparing((FieldViolation v) -> String.join("/", v.path()))
 			.thenComparing(FieldViolation::message);
 
-	/** The path is copied, so a violation never changes. */
+	/** The path and the parameters are copied, so a violation never changes. */
 	public FieldViolation {
 		path = List.copyOf(path);
+		params = Collections.unmodifiableMap(new TreeMap<>(params));
+	}
+
+	/**
+	 * A violation without a Message code, e.g. one that a boundary finds itself.
+	 *
+	 * @param path    the names from the input's root to the offending value; empty for the whole input
+	 * @param message the violation's message
+	 */
+	public FieldViolation(List<String> path, String message) {
+		this(path, message, null, Map.of());
 	}
 
 	/**
@@ -51,7 +68,8 @@ public record FieldViolation(List<String> path, String message) {
 	 */
 	public static List<FieldViolation> ofItem(String list, int index, List<FieldViolation> violations) {
 		return violations.stream()
-			.map(v -> new FieldViolation(prefixed(List.of(list, String.valueOf(index)), v.path()), v.message()))
+			.map(v -> new FieldViolation(prefixed(List.of(list, String.valueOf(index)), v.path()), v.message(),
+				v.code(), v.params()))
 			.sorted(ORDER)
 			.toList();
 	}
@@ -65,6 +83,16 @@ public record FieldViolation(List<String> path, String message) {
 		return path.isEmpty() ? "" : path.getLast();
 	}
 
+	/**
+	 * The path and the English message only: boundaries log violations, and a log line has no use for the code.
+	 *
+	 * @return e.g. {@code FieldViolation[path=[persons], message=must be greater than 0]}
+	 */
+	@Override
+	public String toString() {
+		return "FieldViolation[path=" + path + ", message=" + message + "]";
+	}
+
 	private static FieldViolation of(ConstraintViolation<?> violation) {
 		List<String> path = new ArrayList<>();
 		for (Path.Node node : violation.getPropertyPath()) {
@@ -73,7 +101,9 @@ public record FieldViolation(List<String> path, String message) {
 			}
 			path.add(node.getName());
 		}
-		return new FieldViolation(path, violation.getMessage());
+		return MessageCode.of(violation)
+			.map(m -> new FieldViolation(path, violation.getMessage(), m.code(), m.params()))
+			.orElseGet(() -> new FieldViolation(path, violation.getMessage()));
 	}
 
 	private static List<String> prefixed(List<String> prefix, List<String> path) {
