@@ -10,7 +10,7 @@
   <packaging>pom</packaging>
 
   <name>tta-libs</name>
-  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, and RFC 9457 problem details for the HTTP Technology modules.</description>
+  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, RFC 9457 problem details for the HTTP Technology modules, and the build-time generators for Message catalogs.</description>
   <url>https://github.com/svene/2026-12-18_tta-libs</url>
 
   <licenses>
@@ -65,6 +65,7 @@
     <module>tta-validation</module>
     <module>tta-validation-processor</module>
     <module>tta-http</module>
+    <module>tta-i18n</module>
     <module>tta-validation-processor-it</module>
   </modules>
 
@@ -95,6 +96,11 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>tta-http</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>tta-i18n</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>
