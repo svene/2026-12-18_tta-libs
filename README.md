@@ -8,6 +8,7 @@ has the same version.
 | `tta-validation`           | `@DomainValue`, `@TextForm`, `ConstructorValidation`, `FieldViolation`: "parse, don't validate" |
 | `tta-validation-processor` | The annotation processor that generates `ParsedXxx` and `XxxConstraints` for a `@DomainValue`   |
 | `tta-http`                 | RFC 9457 problem details: `ProblemDetail`, `ProblemResponse`, `ProblemType`                     |
+| `tta-i18n`                 | Build-time generators for Message catalogs: validation messages as MessageFormat 2, code types  |
 
 Java 25 or later. Every jar carries a Jandex index, so Quarkus finds its classes without extra configuration.
 
@@ -176,6 +177,112 @@ public enum ShopProblem implements ProblemType {
 `ProblemDetail` and its `Error` carry `@RegisterForReflection`, so Jackson can write them in a native image.
 `tta-http` expects Quarkus REST with Jackson, MicroProfile Config and JBoss Logging on the class path; it declares
 them as `provided`.
+
+## Message catalogs (`tta-i18n`)
+
+Two generators that a project's build runs with `exec-maven-plugin`. The jar is a dependency of the plugin, not of the
+project, and has no dependencies of its own.
+
+```xml
+<plugin>
+  <groupId>org.codehaus.mojo</groupId>
+  <artifactId>exec-maven-plugin</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.svene</groupId>
+      <artifactId>tta-i18n</artifactId>
+      <version>${tta-libs.version}</version>
+    </dependency>
+  </dependencies>
+  <executions>
+    <execution>
+      <id>validation-messages</id>
+      <phase>process-classes</phase>
+      <goals><goal>java</goal></goals>
+      <configuration>
+        <includePluginDependencies>true</includePluginDependencies>
+        <mainClass>io.github.svene.tta.i18n.ValidationMessagesWriter</mainClass>
+        <arguments>
+          <argument>${project.basedir}/src/main/messages</argument>
+          <argument>${project.build.directory}/i18n</argument>
+        </arguments>
+      </configuration>
+    </execution>
+    <execution>
+      <id>message-codes</id>
+      <phase>process-classes</phase>
+      <goals><goal>java</goal></goals>
+      <configuration>
+        <includePluginDependencies>true</includePluginDependencies>
+        <mainClass>io.github.svene.tta.i18n.MessageCodesWriter</mainClass>
+        <arguments>
+          <argument>${project.basedir}/src/main/messages/en.json</argument>
+          <argument>${project.basedir}/generated/types/message-codes.ts</argument>
+        </arguments>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+```
+
+A message file, `src/main/messages/<tag>.json`, is one flat JSON object: Message code to message, in MessageFormat 2.
+`<tag>` is a BCP 47 language tag, such as `de` or `pt-BR`.
+
+### Validation messages
+
+`ValidationMessagesWriter` writes `<tag>.json` for every language that Hibernate Validator ships. It reads Hibernate
+Validator's bundles and the project's own `ValidationMessages*.properties` from the class path of the module it runs
+in, so that module needs Hibernate Validator there. The project's entries win. The Message code is the bundle's key,
+unchanged: `jakarta.validation.constraints.Size.message`.
+
+- English is the root bundle plus `_en`. Every other language keeps its gaps: German lacks 3 of the 49
+  messages, Brazilian Portuguese 45.
+- The project's message files are not merged into the output. They only tell which languages the project offers and
+  which messages it overrides.
+- `BitcoinAddress` is left out: the validator puts its message together from several keys, so it has no single code.
+
+Some of the messages use the Expression Language (EL), which no browser evaluates. The jar has a hand-written message
+for each of those, per language. They take these parameters:
+
+| Constraint                               | Parameters                                                                              |
+|------------------------------------------|-----------------------------------------------------------------------------------------|
+| `DecimalMin`, `DecimalMax`               | `value`, `inclusive`                                                                    |
+| `DurationMin`, `DurationMax`             | `inclusive`, `duration`: ISO 8601, formatted by the custom function `:duration`         |
+| `LuhnCheck`, `Mod10Check`, `Mod11Check`  | `validatedValue`                                                                        |
+
+They also correct mistakes in Hibernate Validator's texts: English words in Hungarian and Chinese, reversed letters in
+Arabic, "or equal" for an exclusive bound in Korean.
+
+A message that the jar can't translate is never written with its EL. This happens if a new version of Hibernate
+Validator changes a text, or if the project's own properties use EL. What follows depends on the language:
+
+- **The project offers it**: the build fails and names each message. To fix it, write the message in that language's
+  message file. A project offers English, and every language that it has a message file for. A file for a region,
+  `pt-BR.json`, counts for its base language `pt` too.
+- **The project doesn't offer it**: the message is left out of that language's output, with a warning. Today these are
+  `Min` and `Max` in Azerbaijani.
+
+### Message codes
+
+`MessageCodesWriter` writes the codes of `en.json`, each with the parameters its message takes, so `tsc` finds an unknown
+code and a missing or extra parameter:
+
+```ts
+export type MessageParams = {
+	"orders.title": {};
+	"orders.total": { name: string | number; total: number; day: string };
+};
+
+export type MessageCode = keyof MessageParams;
+```
+
+```ts
+declare function t<C extends MessageCode>(code: C, ...params: {} extends MessageParams[C] ? [] : [MessageParams[C]]): string;
+```
+
+A parameter's type comes from its function in the message: `:number` and `:integer` give `number`; `:datetime`, `:date`,
+`:time` and `:duration` give `string` (ISO 8601); anything else gives `string | number`. Parameters in `.input`, `.match`
+and options count too. Invalid MessageFormat 2 fails the build and names the file and the code.
 
 ## Building
 
