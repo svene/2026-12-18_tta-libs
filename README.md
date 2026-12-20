@@ -16,7 +16,7 @@ Java 25 or later. Every jar carries a Jandex index, so Quarkus finds its classes
 
 ```xml
 <properties>
-  <tta-libs.version>0.3.0</tta-libs.version>
+  <tta-libs.version>0.4.0</tta-libs.version>
 </properties>
 
 <dependencies>
