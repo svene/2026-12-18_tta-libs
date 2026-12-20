@@ -56,8 +56,8 @@ class path.
 </plugin>
 ```
 
-A Bean Validation provider (Hibernate Validator, e.g. through `quarkus-hibernate-validator`) must be on the runtime
-class path. `tta-validation` declares only `jakarta.validation-api`, with scope `provided`.
+Hibernate Validator must be on the runtime class path, e.g. through `quarkus-hibernate-validator`. `tta-validation`
+declares it and `jakarta.validation-api` with scope `provided`.
 
 ## Domain values
 
@@ -326,6 +326,13 @@ and options count too. Invalid MessageFormat 2 fails the build and names the fil
 mvn verify
 ```
 
-`tta-validation-processor-it` uses the processor the way a project does. It is never published.
+`tta-validation-processor-it` uses the processor the way a project does. `tta-validation-native-it` checks, on a German
+JVM, that violation messages are English. Neither is ever published.
+
+The same check in a native image, which is built in a container (needs Docker or Podman, takes about a minute):
+
+```
+mvn verify -Dnative -pl tta-validation,tta-validation-native-it
+```
 
 See [RELEASING.md](RELEASING.md) for releases.

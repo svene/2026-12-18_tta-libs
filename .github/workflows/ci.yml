@@ -20,3 +20,5 @@ jobs:
           restore-keys: m2-
       - run: mvn -B verify
       - run: mvn -B -Prelease verify -Dgpg.skip -DskipTests
+      # the English messages in a native image, built in a container
+      - run: mvn -B verify -Dnative -pl tta-validation,tta-validation-native-it

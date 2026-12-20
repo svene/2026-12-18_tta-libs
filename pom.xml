@@ -67,6 +67,7 @@
     <module>tta-http</module>
     <module>tta-i18n</module>
     <module>tta-validation-processor-it</module>
+    <module>tta-validation-native-it</module>
   </modules>
 
   <dependencyManagement>
@@ -201,6 +202,7 @@
           <waitUntil>validated</waitUntil>
           <excludeArtifacts>
             <artifact>tta-validation-processor-it</artifact>
+            <artifact>tta-validation-native-it</artifact>
           </excludeArtifacts>
         </configuration>
       </plugin>
