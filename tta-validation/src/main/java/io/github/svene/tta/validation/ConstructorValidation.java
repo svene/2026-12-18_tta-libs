@@ -5,6 +5,7 @@ import jakarta.validation.MessageInterpolator;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.metadata.ConstructorDescriptor;
+import org.hibernate.validator.messageinterpolation.ResourceBundleMessageInterpolator;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
@@ -22,6 +23,12 @@ import java.util.stream.IntStream;
  */
 public final class ConstructorValidation {
 
+	/**
+	 * Created in a static initializer, unlike {@link #validator}: Quarkus runs those while it builds a native image, where
+	 * Expression Language's implementation can still be looked up. At run time it can't (HV000183).
+	 */
+	private static final MessageInterpolator ENGLISH_MESSAGES = new EnglishMessages(new ResourceBundleMessageInterpolator());
+
 	/** One validator for all records: building a {@code ValidatorFactory} is expensive, and a {@code Validator} is thread-safe. */
 	private static volatile Validator validator;
 
@@ -36,8 +43,7 @@ public final class ConstructorValidation {
 		Validator v = validator;
 		if (v == null) {
 			v = Validation.buildDefaultValidatorFactory().usingContext()
-				.messageInterpolator(new EnglishMessages(
-					Validation.byDefaultProvider().configure().getDefaultMessageInterpolator()))
+				.messageInterpolator(ENGLISH_MESSAGES)
 				.getValidator();
 			validator = v;
 		}
@@ -56,8 +62,9 @@ public final class ConstructorValidation {
 	 * default: {@code META-INF/native-image/.../reachability-metadata.json} includes them. Without it the message is the bare
 	 * key, e.g. {@code {jakarta.validation.constraints.NotBlank.message}}.
 	 *
-	 * @param messages the provider's default interpolator, not the factory's: within Quarkus that one has only the
-	 *                 application's locales loaded, and throws for any other
+	 * @param messages Hibernate Validator's default interpolator, not the factory's: within Quarkus that one has only the
+	 *                 application's locales loaded, and throws for any other. Created directly, because
+	 *                 {@code Validation.byDefaultProvider()} finds no provider in a native image
 	 */
 	private record EnglishMessages(MessageInterpolator messages) implements MessageInterpolator {
 

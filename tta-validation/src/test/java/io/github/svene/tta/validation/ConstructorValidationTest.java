@@ -4,8 +4,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -22,16 +28,22 @@ class ConstructorValidationTest {
 
 	@Test
 	void theValidatorIsNotBuiltWhenTheClassIsInitialized() throws Exception {
-		// A fresh class loader that sees the validation API but no provider: initializing the class must not
-		// look for one (a Validator built in a static initializer breaks native images, HV000064).
-		try (var loader = new java.net.URLClassLoader(new java.net.URL[]{
-			ConstructorValidation.class.getProtectionDomain().getCodeSource().getLocation(),
-			jakarta.validation.Validator.class.getProtectionDomain().getCodeSource().getLocation()}, null)) {
+		// A fresh class loader, so that this test initializes the class itself: a Validator built in a static
+		// initializer breaks native images (HV000064).
+		try (var loader = new URLClassLoader(classPath(), ClassLoader.getPlatformClassLoader())) {
 			Class<?> fresh = Class.forName(ConstructorValidation.class.getName(), true, loader);
 			Field validator = fresh.getDeclaredField("validator");
 			validator.setAccessible(true);
 			assertThat(validator.get(null)).isNull();
 		}
+	}
+
+	private static URL[] classPath() throws MalformedURLException {
+		var urls = new ArrayList<URL>();
+		for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+			urls.add(Path.of(entry).toUri().toURL());
+		}
+		return urls.toArray(URL[]::new);
 	}
 
 	@Test
