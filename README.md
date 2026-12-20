@@ -120,7 +120,11 @@ A value that is text in the annotation, such as `@DecimalMax("9.50")`, stays tex
 model, with the descriptors from `ConstructorValidation.describe(constructor)`. It has no `validatedValue`, as only a
 violation has one.
 
-`toString()` leaves out the code and the parameters, so log lines stay short and in English.
+`toString()` leaves out the code and the parameters, so log lines stay short.
+
+The message itself is always English, whatever the JVM's default locale or a request's `Accept-Language`. It is read only
+from the bundles without a language suffix, so your own `ValidationMessages.properties` must hold the English texts.
+`ValidationMessages_en.properties` is not needed, and not read here. A custom `MessageInterpolator` is not used either.
 
 ### Compile-time checks
 

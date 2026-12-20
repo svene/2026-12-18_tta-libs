@@ -1,6 +1,7 @@
 package io.github.svene.tta.validation;
 
 import jakarta.validation.ConstraintViolation;
+import jakarta.validation.MessageInterpolator;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.metadata.ConstructorDescriptor;
@@ -9,6 +10,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -33,10 +35,41 @@ public final class ConstructorValidation {
 	private static Validator validator() {
 		Validator v = validator;
 		if (v == null) {
-			v = Validation.buildDefaultValidatorFactory().getValidator();
+			v = Validation.buildDefaultValidatorFactory().usingContext()
+				.messageInterpolator(new EnglishMessages(
+					Validation.byDefaultProvider().configure().getDefaultMessageInterpolator()))
+				.getValidator();
 			validator = v;
 		}
 		return v;
+	}
+
+	/**
+	 * Messages go into logs and a problem's {@code detail}, so they stay English whatever the JVM's locale or a
+	 * request's {@code Accept-Language}.
+	 *
+	 * <p>It asks for {@link Locale#ROOT}, the bundles without a language suffix, which are the English ones. For
+	 * {@link Locale#ENGLISH}, a project without a {@code ValidationMessages_en.properties} would get its bundle for the
+	 * JVM's default locale.
+	 *
+	 * <p>This interpolator reads the bundles as plain {@code .properties} resources, which a native image leaves out by
+	 * default: {@code META-INF/native-image/.../reachability-metadata.json} includes them. Without it the message is the bare
+	 * key, e.g. {@code {jakarta.validation.constraints.NotBlank.message}}.
+	 *
+	 * @param messages the provider's default interpolator, not the factory's: within Quarkus that one has only the
+	 *                 application's locales loaded, and throws for any other
+	 */
+	private record EnglishMessages(MessageInterpolator messages) implements MessageInterpolator {
+
+		@Override
+		public String interpolate(String template, Context context) {
+			return messages.interpolate(template, context, Locale.ROOT);
+		}
+
+		@Override
+		public String interpolate(String template, Context context, Locale locale) {
+			return interpolate(template, context);
+		}
 	}
 
 	/**
