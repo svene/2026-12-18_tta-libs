@@ -1,0 +1,7 @@
+{
+  "resources": [
+    { "glob": "ValidationMessages.properties" },
+    { "glob": "ContributorValidationMessages.properties" },
+    { "glob": "org/hibernate/validator/ValidationMessages.properties" }
+  ]
+}
