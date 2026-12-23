@@ -10,7 +10,7 @@
   <packaging>pom</packaging>
 
   <name>tta-libs</name>
-  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, RFC 9457 problem details for the HTTP Technology modules, and the build-time generators for Message catalogs.</description>
+  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, RFC 9457 problem details for the HTTP Technology modules, and Message catalogs: their build-time generators and their texts at run time.</description>
   <url>https://github.com/svene/2026-12-18_tta-libs</url>
 
   <licenses>
@@ -48,6 +48,8 @@
 
     <!-- Versions of the APIs the libraries compile against; a project's own Quarkus BOM decides what it runs with -->
     <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
+    <!-- Its MessageFormat 2 is a technology preview: TranslatorTest compares the texts after an update -->
+    <icu4j.version>78.3</icu4j.version>
     <assertj.version>3.27.7</assertj.version>
 
     <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
@@ -57,6 +59,7 @@
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+    <exec-maven-plugin.version>3.6.3</exec-maven-plugin.version>
     <jandex-maven-plugin.version>3.6.1</jandex-maven-plugin.version>
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
   </properties>
@@ -65,9 +68,11 @@
     <module>tta-validation</module>
     <module>tta-validation-processor</module>
     <module>tta-http</module>
+    <module>tta-i18n-runtime</module>
     <module>tta-i18n</module>
     <module>tta-validation-processor-it</module>
     <module>tta-validation-native-it</module>
+    <module>tta-i18n-native-it</module>
   </modules>
 
   <dependencyManagement>
@@ -103,6 +108,16 @@
         <groupId>${project.groupId}</groupId>
         <artifactId>tta-i18n</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>tta-i18n-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.ibm.icu</groupId>
+        <artifactId>icu4j</artifactId>
+        <version>${icu4j.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -203,6 +218,7 @@
           <excludeArtifacts>
             <artifact>tta-validation-processor-it</artifact>
             <artifact>tta-validation-native-it</artifact>
+            <artifact>tta-i18n-native-it</artifact>
           </excludeArtifacts>
         </configuration>
       </plugin>

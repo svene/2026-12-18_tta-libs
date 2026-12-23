@@ -14,11 +14,17 @@
   <packaging>jar</packaging>
 
   <name>tta-i18n</name>
-  <description>Build-time generators for tta's Message catalogs: Hibernate Validator's and the project's ValidationMessages bundles as MessageFormat 2, and the TypeScript types of the project's own Message codes.</description>
+  <description>Build-time generators for tta's Message catalogs: Hibernate Validator's and the project's ValidationMessages bundles as MessageFormat 2, and the TypeScript types of the project's own Message codes and their Java accessors.</description>
 
   <!-- No runtime dependency: as a plugin dependency of exec-maven-plugin this jar shares one class path with the
        project, whose versions it must not disturb. Hibernate Validator's bundles come from the project. -->
   <dependencies>
+    <!-- What the generated Java accessors compile against -->
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>tta-i18n-runtime</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.hibernate.validator</groupId>
       <artifactId>hibernate-validator</artifactId>
