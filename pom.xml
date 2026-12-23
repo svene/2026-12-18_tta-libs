@@ -10,7 +10,7 @@
   <packaging>pom</packaging>
 
   <name>tta-libs</name>
-  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, RFC 9457 problem details for the HTTP Technology modules, and Message catalogs: their build-time generators and their texts at run time.</description>
+  <description>Shared libraries of tta: the parse, don't validate plumbing for Domain values, its annotation processor, RFC 9457 problem details for the HTTP Technology modules, Message catalogs: their build-time generators and their texts at run time, and the fan-out of Server push across replicas.</description>
   <url>https://github.com/svene/2026-12-18_tta-libs</url>
 
   <licenses>
@@ -70,9 +70,12 @@
     <module>tta-http</module>
     <module>tta-i18n-runtime</module>
     <module>tta-i18n</module>
+    <module>tta-fanout</module>
+    <module>tta-fanout-postgres</module>
     <module>tta-validation-processor-it</module>
     <module>tta-validation-native-it</module>
     <module>tta-i18n-native-it</module>
+    <module>tta-fanout-native-it</module>
   </modules>
 
   <dependencyManagement>
@@ -112,6 +115,16 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>tta-i18n-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>tta-fanout</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>tta-fanout-postgres</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -219,6 +232,7 @@
             <artifact>tta-validation-processor-it</artifact>
             <artifact>tta-validation-native-it</artifact>
             <artifact>tta-i18n-native-it</artifact>
+            <artifact>tta-fanout-native-it</artifact>
           </excludeArtifacts>
         </configuration>
       </plugin>

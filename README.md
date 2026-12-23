@@ -10,6 +10,8 @@ has the same version.
 | `tta-http`                 | RFC 9457 problem details: `ProblemDetail`, `ProblemResponse`, `ProblemType`                     |
 | `tta-i18n`                 | Build-time generators for Message catalogs: validation messages as MessageFormat 2, code types for TypeScript and Java |
 | `tta-i18n-runtime`         | The texts of the Message catalogs in Java, for templates that run on the server                 |
+| `tta-fanout`               | Server push with several replicas: the interface `Fanout`, and the in-process default for one replica |
+| `tta-fanout-postgres`      | The `Fanout` across replicas, with Postgres `LISTEN`/`NOTIFY`                                   |
 
 Java 25 or later. Every jar carries a Jandex index, so Quarkus finds its classes without extra configuration.
 
@@ -396,21 +398,82 @@ Inside `Texts.in`, `Msg` and these give plain text, never HTML, in the User's la
   MessageFormat 2 is a technology preview, so run it after every update of ICU4J.
 - **A native image** needs no configuration: the jar names the locale data that ICU4J needs.
 
+## Fan-out across replicas (`tta-fanout`, `tta-fanout-postgres`)
+
+With several replicas, a page is connected to one of them, and the change it should hear of may happen in another.
+`Fanout` carries a message to every replica, the sending one included:
+
+```java
+@Inject Fanout fanout;
+
+void start(@Observes StartupEvent event) {
+    fanout.listen(message -> writeToOwnStreams(message), () -> writeToOwnStreams(CHANNEL_OPENED));
+}
+
+void broadcast(String message) {
+    fanout.send(message);      // after the state is committed, and not on an event loop
+}
+```
+
+A message is a hint that something changed, never the content: one can be lost. The second argument of `listen` is called
+each time that may have happened, after every (re)connect, so the pages read the current state again.
+
+The module that pushes depends on `tta-fanout`, which brings no transport. Its default bean serves one replica. For
+several, the module that assembles the application, such as `app-server`, adds the other one, whose bean replaces the
+default:
+
+```xml
+<dependency>
+  <groupId>io.github.svene</groupId>
+  <artifactId>tta-fanout-postgres</artifactId>
+  <version>${tta-libs.version}</version>
+  <scope>runtime</scope>
+</dependency>
+```
+
+It uses the project's `quarkus-jdbc-postgresql` and its datasource, and holds one more connection per replica, outside the
+pool, to listen on.
+
+| Property                          | Default                 | Meaning                                                              |
+|-----------------------------------|-------------------------|----------------------------------------------------------------------|
+| `tta.fanout.postgres.datasource`  | the default datasource  | The name of the datasource to use; one that does not exist fails the start |
+| `tta.fanout.postgres.channel`     | `tta_fanout`            | Applications that share a database need different channels            |
+| `tta.fanout.postgres.listen-url`  | the datasource's URL    | The JDBC URL to listen at, with the datasource's credentials         |
+| `tta.fanout.postgres.probe-after` | `10s`                   | How long the listen connection may be silent before it is probed     |
+
+- **Failures** break no request and stop no replica. If sending fails, that is logged (`FANOUT_SEND_FAILED`) and only the
+  sending replica's listeners get the message. If the listen connection is lost (`FANOUT_LISTEN_LOST`), it is opened again,
+  with up to about 10 s between two attempts. Until then the replica gets no messages, its own included.
+- **A long message** counts as a failure to send: Postgres refuses 8000 bytes or more.
+- **PgBouncer** with transaction pooling: set `listen-url` to Postgres itself. Without it nothing fails and nothing is
+  logged, but the messages never arrive. Sending goes through PgBouncer.
+- **Failover**: name all servers in the URL, `jdbc:postgresql://a,b/shop?targetServerType=primary`. `LISTEN` does not work
+  on a hot standby.
+- **Recommended for the datasource**: `quarkus.datasource.jdbc.validate-on-borrow=true`, so that after an outage neither a
+  send nor a page's request meets a dead connection; and with `quarkus-smallrye-health`,
+  `quarkus.datasource.health-exclude=true`, or every replica is taken out of service while Postgres is down.
+- **In a transaction**, `send` takes part in it: the message goes out with the commit, but a refused one breaks the
+  transaction. So call it after the commit.
+
 ## Building
 
 ```
 mvn verify
 ```
 
+The tests of the fan-out need Docker or Podman.
+
 `tta-validation-processor-it` uses the processor the way a project does. `tta-validation-native-it` checks, on a German
 JVM, that violation messages are English. `tta-i18n-native-it` generates a `Msg` and compares its texts with the recorded
-ones, and in every locale with those of the JVM. None of them is ever published.
+ones, and in every locale with those of the JVM. `tta-fanout-native-it` sends messages through Postgres on a named
+datasource. None of them is ever published.
 
-The last two in native images, which are built in a container (needs Docker or Podman):
+The last three in native images, which are built in a container (needs Docker or Podman):
 
 ```
 mvn verify -Dnative -pl tta-validation,tta-validation-native-it
 mvn verify -Dnative -pl tta-i18n-runtime,tta-i18n,tta-i18n-native-it
+mvn verify -Dnative -pl tta-fanout,tta-fanout-postgres,tta-fanout-native-it
 ```
 
 See [RELEASING.md](RELEASING.md) for releases.
