@@ -1,0 +1,15 @@
+{
+  "reflection": [
+    { "type": "com.ibm.icu.text.NumberFormatServiceShim", "methods": [ { "name": "<init>", "parameterTypes": [] } ] }
+  ],
+  "resources": [
+    { "glob": "messages/*.json" },
+    { "glob": "validation-messages/*.json" },
+    { "glob": "com/ibm/icu/ICUConfig.properties" },
+    { "glob": "com/ibm/icu/impl/data/icudata/*" },
+    { "glob": "com/ibm/icu/impl/data/icudata/lang/*" },
+    { "glob": "com/ibm/icu/impl/data/icudata/rbnf/*" },
+    { "glob": "com/ibm/icu/impl/data/icudata/region/*" },
+    { "glob": "com/ibm/icu/impl/data/icudata/unit/*" }
+  ]
+}

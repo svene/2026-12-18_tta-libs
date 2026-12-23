@@ -28,6 +28,7 @@ final class MessageFormat2 {
 	private final Set<String> annotated = new HashSet<>();
 	/** The variables in the options of the expression read last. */
 	private final Set<String> optionVariables = new HashSet<>();
+	private final List<FunctionCall> functionCalls = new ArrayList<>();
 
 	private MessageFormat2(String text) {
 		this.text = text;
@@ -43,6 +44,21 @@ final class MessageFormat2 {
 		parser.message();
 		parser.variables.keySet().removeAll(parser.locals);
 		return parser.variables;
+	}
+
+	/** A function with its options; the value of an option that is a variable starts with {@code $}. */
+	record FunctionCall(String name, Map<String, String> options) {
+	}
+
+	/**
+	 * Every use of a function in the message.
+	 *
+	 * @throws IllegalArgumentException if the message is not valid
+	 */
+	static List<FunctionCall> functionCalls(String message) {
+		MessageFormat2 parser = new MessageFormat2(message);
+		parser.message();
+		return parser.functionCalls;
 	}
 
 	private record Expression(String variable, String function) {
@@ -257,7 +273,7 @@ final class MessageFormat2 {
 			if (variable != null) {
 				variables.get(variable).add(function);
 			}
-			optionsAndAttributes(true);
+			functionCalls.add(new FunctionCall(function, optionsAndAttributes(true)));
 		} else {
 			optionsAndAttributes(false, space);
 		}
@@ -265,14 +281,14 @@ final class MessageFormat2 {
 		return new Expression(variable, function);
 	}
 
-	private void optionsAndAttributes(boolean options) {
-		optionsAndAttributes(options, space());
+	private Map<String, String> optionsAndAttributes(boolean options) {
+		return optionsAndAttributes(options, space());
 	}
 
-	private void optionsAndAttributes(boolean options, boolean spaceBefore) {
+	private Map<String, String> optionsAndAttributes(boolean options, boolean spaceBefore) {
 		boolean space = spaceBefore;
 		boolean optionsAllowed = options;
-		Set<String> names = new HashSet<>();
+		Map<String, String> values = new LinkedHashMap<>();
 		while (peek() != '}' && peek() != '/' && peek() != END) {
 			if (!space) {
 				throw error("expected a space or }");
@@ -293,7 +309,7 @@ final class MessageFormat2 {
 					throw error("expected }");
 				}
 				String name = identifier();
-				if (!names.add(name)) {
+				if (values.containsKey(name)) {
 					throw error("the option " + name + " occurs twice");
 				}
 				optionalSpace();
@@ -303,12 +319,14 @@ final class MessageFormat2 {
 					String variable = variable();
 					optionVariables.add(variable);
 					use(variable);
+					values.put(name, "$" + variable);
 				} else {
-					literal();
+					values.put(name, literal());
 				}
 				space = space();
 			}
 		}
+		return values;
 	}
 
 	private void use(String variable) {

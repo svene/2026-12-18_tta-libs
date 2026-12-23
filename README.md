@@ -8,7 +8,8 @@ has the same version.
 | `tta-validation`           | `@DomainValue`, `@TextForm`, `ConstructorValidation`, `FieldViolation`, `MessageCode`: "parse, don't validate" |
 | `tta-validation-processor` | The annotation processor that generates `ParsedXxx` and `XxxConstraints` for a `@DomainValue`   |
 | `tta-http`                 | RFC 9457 problem details: `ProblemDetail`, `ProblemResponse`, `ProblemType`                     |
-| `tta-i18n`                 | Build-time generators for Message catalogs: validation messages as MessageFormat 2, code types  |
+| `tta-i18n`                 | Build-time generators for Message catalogs: validation messages as MessageFormat 2, code types for TypeScript and Java |
+| `tta-i18n-runtime`         | The texts of the Message catalogs in Java, for templates that run on the server                 |
 
 Java 25 or later. Every jar carries a Jandex index, so Quarkus finds its classes without extra configuration.
 
@@ -216,7 +217,7 @@ them as `provided`.
 
 ## Message catalogs (`tta-i18n`)
 
-Two generators that a project's build runs with `exec-maven-plugin`. The jar is a dependency of the plugin, not of the
+Three generators that a project's build runs with `exec-maven-plugin`. The jar is a dependency of the plugin, not of the
 project, and has no dependencies of its own.
 
 ```xml
@@ -320,6 +321,81 @@ A parameter's type comes from its function in the message: `:number` and `:integ
 `:time` and `:duration` give `string` (ISO 8601); anything else gives `string | number`. Parameters in `.input`, `.match`
 and options count too. Invalid MessageFormat 2 fails the build and names the file and the code.
 
+### Message codes in Java
+
+For templates that run on the server, `JavaMessagesWriter` writes `Msg.java`: a method per code of `en.json`, and for each
+parameter name a type and a factory. The class needs `tta-i18n-runtime`, below.
+
+```java
+Msg.ordersTitle()
+Msg.orderLine(Msg.item(line.item()), Msg.quantity(line.quantity()))   // {$quantity :integer}× {$item}
+```
+
+`javac` refuses an unknown code, and a missing, extra or swapped parameter, also if both have the same type. It can't see
+that a parameter gets the wrong value, as in `Msg.quantity(line.table())`.
+
+- The parameters are in alphabetical order, so rewording a message changes no call.
+- `:number` and `:integer` take a `Number`; `:time` and `:duration` a `String` (ISO 8601); anything else takes either.
+- A name that Java needs itself gets a `_`: `Msg.class_(...)`.
+- A code that is a URI, the type of a problem, gets no method.
+
+```xml
+<execution>
+  <id>java-messages</id>
+  <phase>generate-sources</phase>
+  <goals><goal>java</goal></goals>
+  <configuration>
+    <includePluginDependencies>true</includePluginDependencies>
+    <mainClass>io.github.svene.tta.i18n.JavaMessagesWriter</mainClass>
+    <sourceRoot>${project.build.directory}/generated-sources/messages</sourceRoot>
+    <arguments>
+      <!-- the message files, and the output of ValidationMessagesWriter -->
+      <argument>${project.basedir}/src/main/resources/messages</argument>
+      <argument>${project.build.directory}/generated-resources/validation-messages</argument>
+      <!-- where to look for the codes in use -->
+      <argument>${project.basedir}/..</argument>
+      <argument>org.acme.shop.generated</argument>
+      <argument>${project.build.directory}/generated-sources/messages</argument>
+    </arguments>
+  </configuration>
+</execution>
+```
+
+`ValidationMessagesWriter` must run before it, so it goes into `generate-sources` too, as an earlier execution.
+
+The build fails, and names each message, for a function or an option that `tta-i18n-runtime` lacks, for a translation with
+a parameter that the English message doesn't have, and for a translation of an unknown code. It warns about codes that a
+language lacks, and about codes that no source uses.
+
+## Texts at run time (`tta-i18n-runtime`)
+
+An ordinary dependency of the module with the templates. It brings ICU4J, 15 MB, which a project with its templates in
+TypeScript doesn't need. It expects JBoss Logging on the class path.
+
+```java
+UserLanguage language = Msg.LANGUAGES.choose(langCookie, acceptLanguageHeader);   // both may be null
+String html = Texts.in(language, () -> page.render(vm));
+```
+
+Inside `Texts.in`, `Msg` and these give plain text, never HTML, in the User's language. Outside they throw.
+
+| Call                                            | Gives                                                                      |
+|-------------------------------------------------|----------------------------------------------------------------------------|
+| `Texts.translate(code, params, english)`        | The text of a code that comes as data; without a message, `english`        |
+| `Texts.formatNumber`, `formatDate`, `formatTime` | `1,234`; an ISO 8601 instant as a date or a time, in the server's time zone |
+| `Texts.shownLanguage()`                         | The tag for `<html lang>`                                                  |
+| `ProblemTexts.withTexts(problem)`               | A copy of problem details, as a `Map`, with a `text` for the problem and for each violation |
+
+- **Languages**: the first offered one of the cookie and the browser's languages, else English. Numbers and dates take the
+  region of the browser's language: `de-CH` for `de`.
+- **Message catalogs** come from the class path: `messages/<tag>.json` of the project, then
+  `validation-messages/<tag>.json`, then English. A region, `pt-BR`, adds to `pt`.
+- **Functions**: `:integer`, `:number`, `:string`, `:time` with `precision`, and `:duration` with `style`. A value that is
+  missing or doesn't fit gives `{$name}` and a warning in the log, never an exception.
+- **The texts are those of the TypeScript library** `messageformat`. `TranslatorTest` compares 14,272 recorded ones. ICU4J's
+  MessageFormat 2 is a technology preview, so run it after every update of ICU4J.
+- **A native image** needs no configuration: the jar names the locale data that ICU4J needs.
+
 ## Building
 
 ```
@@ -327,12 +403,14 @@ mvn verify
 ```
 
 `tta-validation-processor-it` uses the processor the way a project does. `tta-validation-native-it` checks, on a German
-JVM, that violation messages are English. Neither is ever published.
+JVM, that violation messages are English. `tta-i18n-native-it` generates a `Msg` and compares its texts with the recorded
+ones, and in every locale with those of the JVM. None of them is ever published.
 
-The same check in a native image, which is built in a container (needs Docker or Podman, takes about a minute):
+The last two in native images, which are built in a container (needs Docker or Podman):
 
 ```
 mvn verify -Dnative -pl tta-validation,tta-validation-native-it
+mvn verify -Dnative -pl tta-i18n-runtime,tta-i18n,tta-i18n-native-it
 ```
 
 See [RELEASING.md](RELEASING.md) for releases.
