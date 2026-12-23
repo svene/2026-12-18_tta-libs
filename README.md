@@ -179,7 +179,7 @@ fix is the same.
   annotation on a record component's type argument to the canonical constructor with the target of a field, not of a
   parameter, so Bean Validation does not see it when it validates the constructor's parameters. Put such constraints
   on the component itself (`@NotEmpty`), or check the elements in a domain value of their own.
-- The `Validator` is built lazily, on first use, never in a static initializer, so a native image can be built
+- The `Validator` of a record is built lazily, on first use, never in a static initializer, so a native image can be built
   (HV000064).
 
 ## Problem details (`tta-http`)
@@ -464,11 +464,12 @@ mvn verify
 The tests of the fan-out need Docker or Podman.
 
 `tta-validation-processor-it` uses the processor the way a project does. `tta-validation-native-it` checks, on a German
-JVM, that violation messages are English. `tta-i18n-native-it` generates a `Msg` and compares its texts with the recorded
+JVM, that violation messages are English. `tta-validation-dev-it` checks that validation still works after a live reload in
+Quarkus dev mode. `tta-i18n-native-it` generates a `Msg` and compares its texts with the recorded
 ones, and in every locale with those of the JVM. `tta-fanout-native-it` sends messages through Postgres on a named
 datasource. None of them is ever published.
 
-The last three in native images, which are built in a container (needs Docker or Podman):
+The modules `*-native-it` in native images, which are built in a container (needs Docker or Podman):
 
 ```
 mvn verify -Dnative -pl tta-validation,tta-validation-native-it

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -14,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,11 +30,21 @@ class ConstructorValidationTest {
 	void theValidatorIsNotBuiltWhenTheClassIsInitialized() throws Exception {
 		// A fresh class loader, so that this test initializes the class itself: a Validator built in a static
 		// initializer breaks native images (HV000064).
-		try (var loader = new URLClassLoader(classPath(), ClassLoader.getPlatformClassLoader())) {
+		String factory = "org.hibernate.validator.internal.engine.ValidatorFactoryImpl";
+		var loaded = ConcurrentHashMap.<String>newKeySet();
+		try (var loader = new URLClassLoader(classPath(), ClassLoader.getPlatformClassLoader()) {
+			@Override
+			protected Class<?> findClass(String name) throws ClassNotFoundException {
+				loaded.add(name);
+				return super.findClass(name);
+			}
+		}) {
 			Class<?> fresh = Class.forName(ConstructorValidation.class.getName(), true, loader);
-			Field validator = fresh.getDeclaredField("validator");
-			validator.setAccessible(true);
-			assertThat(validator.get(null)).isNull();
+			assertThat(loaded).contains(fresh.getName()).doesNotContain(factory);
+
+			Constructor<?> constructor = loader.loadClass(Table.class.getName()).getDeclaredConstructors()[0];
+			fresh.getMethod("describe", Constructor.class).invoke(null, constructor);
+			assertThat(loaded).contains(factory);
 		}
 	}
 

@@ -40,11 +40,11 @@ class EnglishMessagesTest {
 		forgetValidator();
 	}
 
-	/** The validator is shared by all tests of the JVM, and may have been built with another default locale. */
+	/** The record's validator is shared by all tests of this class, and may have been built with another default locale. */
 	private static void forgetValidator() throws Exception {
-		Field validator = ConstructorValidation.class.getDeclaredField("validator");
-		validator.setAccessible(true);
-		validator.set(null, null);
+		Field validators = ConstructorValidation.class.getDeclaredField("VALIDATORS");
+		validators.setAccessible(true);
+		((ClassValue<?>) validators.get(null)).remove(Table.class);
 		ResourceBundle.clearCache();
 	}
 
