@@ -74,6 +74,7 @@
     <module>tta-fanout-postgres</module>
     <module>tta-validation-processor-it</module>
     <module>tta-validation-native-it</module>
+    <module>tta-validation-dev-it</module>
     <module>tta-i18n-native-it</module>
     <module>tta-fanout-native-it</module>
   </modules>
@@ -231,6 +232,7 @@
           <excludeArtifacts>
             <artifact>tta-validation-processor-it</artifact>
             <artifact>tta-validation-native-it</artifact>
+            <artifact>tta-validation-dev-it</artifact>
             <artifact>tta-i18n-native-it</artifact>
             <artifact>tta-fanout-native-it</artifact>
           </excludeArtifacts>

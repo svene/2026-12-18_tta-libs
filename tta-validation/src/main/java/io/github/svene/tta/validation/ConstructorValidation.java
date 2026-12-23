@@ -24,31 +24,32 @@ import java.util.stream.IntStream;
 public final class ConstructorValidation {
 
 	/**
-	 * Created in a static initializer, unlike {@link #validator}: Quarkus runs those while it builds a native image, where
-	 * Expression Language's implementation can still be looked up. At run time it can't (HV000183).
+	 * Created in a static initializer, unlike the {@link #VALIDATORS}: Quarkus runs those while it builds a native image,
+	 * where Expression Language's implementation can still be looked up. At run time it can't (HV000183).
 	 */
 	private static final MessageInterpolator ENGLISH_MESSAGES = new EnglishMessages(new ResourceBundleMessageInterpolator());
 
-	/** One validator for all records: building a {@code ValidatorFactory} is expensive, and a {@code Validator} is thread-safe. */
-	private static volatile Validator validator;
-
-	private ConstructorValidation() {}
-
 	/**
-	 * Created on first use, never in a static initializer: a native image runs static initializers while it is built,
+	 * A validator per record, kept with the record's class. In dev mode Quarkus loads the application's records anew at
+	 * each live reload, but not this class. A validator kept in a plain static field would then be the one of the
+	 * application before, which reports no violations for records it does not know, and would keep that application's
+	 * classes in memory.
+	 *
+	 * <p>Created on first use, never in a static initializer: a native image runs static initializers while it is built,
 	 * before Quarkus starts, and would keep Hibernate Validator's plain factory, which cannot create constraint
-	 * validators in a native image (HV000064). Two threads may both create one; either is fine.
+	 * validators in a native image (HV000064).
 	 */
-	private static Validator validator() {
-		Validator v = validator;
-		if (v == null) {
-			v = Validation.buildDefaultValidatorFactory().usingContext()
+	private static final ClassValue<Validator> VALIDATORS = new ClassValue<>() {
+		@Override
+		protected Validator computeValue(Class<?> record) {
+			// Within Quarkus, this is the running application's factory, not a new one
+			return Validation.buildDefaultValidatorFactory().usingContext()
 				.messageInterpolator(ENGLISH_MESSAGES)
 				.getValidator();
-			validator = v;
 		}
-		return v;
-	}
+	};
+
+	private ConstructorValidation() {}
 
 	/**
 	 * Messages go into logs and a problem's {@code detail}, so they stay English whatever the JVM's locale or a
@@ -105,7 +106,7 @@ public final class ConstructorValidation {
 	 * @return every violation; empty if the arguments are valid
 	 */
 	public static <T> Set<ConstraintViolation<T>> validateParameters(Constructor<T> constructor, Object... args) {
-		return validator().forExecutables().validateConstructorParameters(constructor, args);
+		return VALIDATORS.get(constructor.getDeclaringClass()).forExecutables().validateConstructorParameters(constructor, args);
 	}
 
 	/**
@@ -143,7 +144,7 @@ public final class ConstructorValidation {
 	 * @return its constraints; null if it has none
 	 */
 	public static ConstructorDescriptor describe(Constructor<?> constructor) {
-		return validator().getConstraintsForClass(constructor.getDeclaringClass())
+		return VALIDATORS.get(constructor.getDeclaringClass()).getConstraintsForClass(constructor.getDeclaringClass())
 			.getConstraintsForConstructor(constructor.getParameterTypes());
 	}
 
