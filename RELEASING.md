@@ -64,6 +64,6 @@ git commit -am "Next development version" && git push && git push --tags
 ```
 
 Then publish the validated deployment on the Central Portal. The `release` profile adds sources, javadoc and
-signatures. `tta-validation-processor-it`, `tta-validation-native-it` and `tta-i18n-native-it` are excluded from the upload.
+signatures. `tta-validation-processor-it` and the modules `*-native-it` are excluded from the upload.
 
 To check the profile without signing or uploading: `mvn -Prelease verify -Dgpg.skip`.

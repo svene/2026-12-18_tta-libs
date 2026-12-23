@@ -24,3 +24,5 @@ jobs:
       - run: mvn -B verify -Dnative -pl tta-validation,tta-validation-native-it
       # the texts of every locale in a native image
       - run: mvn -B verify -Dnative -pl tta-i18n-runtime,tta-i18n,tta-i18n-native-it
+      # the fan-out over Postgres in a native image
+      - run: mvn -B verify -Dnative -pl tta-fanout,tta-fanout-postgres,tta-fanout-native-it
