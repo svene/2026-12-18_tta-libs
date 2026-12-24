@@ -57,6 +57,14 @@ class TranslatorTest {
 	}
 
 	@Test
+	void aDurationOfZero_isZeroSeconds() {
+		for (String zero : List.of("PT0S", "P0D", "PT0.0S", "-PT0S")) {
+			assertThat(new Translator(Map.of("d", "{$d :duration}"), "de").translate("d", Map.of("d", zero), null)).as(zero).isEqualTo("0 Sek.");
+			assertThat(new Translator(Map.of("d", "{$d :duration style=long}"), "de").translate("d", Map.of("d", zero), null)).as(zero).isEqualTo("0 Sekunden");
+		}
+	}
+
+	@Test
 	void numbersAndDates_readAsInTypeScript() {
 		check("formatNumber", 50, (one, tag) -> new Translator(Map.of(), tag).formatNumber(one.get("formatNumber").numberValue()));
 		check("formatDate", 60, (one, tag) -> switch (one.get("options").toString()) {
