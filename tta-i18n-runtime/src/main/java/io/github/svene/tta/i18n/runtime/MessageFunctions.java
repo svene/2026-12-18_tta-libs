@@ -252,7 +252,10 @@ final class MessageFunctions {
 	private static final List<MeasureUnit> UNITS = List.of(MeasureUnit.YEAR, MeasureUnit.MONTH, MeasureUnit.WEEK, MeasureUnit.DAY,
 		MeasureUnit.HOUR, MeasureUnit.MINUTE, MeasureUnit.SECOND, MeasureUnit.MILLISECOND, MeasureUnit.MICROSECOND, MeasureUnit.NANOSECOND);
 
-	/** {@code PT1H30M} as "1 hr, 30 min", as the browsers' {@code Intl.DurationFormat} writes it: units of zero are left out. */
+	/**
+	 * {@code PT1H30M} as "1 hr, 30 min", as the browsers' {@code Intl.DurationFormat} writes it: units of zero are left
+	 * out. Only a duration of zero, which would be an empty text there, is "0 sec".
+	 */
 	private static String durationText(String iso, DurationWidth width, Locale locale) {
 		Matcher duration = DURATION.matcher(iso);
 		if (!duration.matches()) throw new IllegalArgumentException("not an ISO 8601 duration: " + iso);
@@ -269,6 +272,7 @@ final class MessageFunctions {
 			long amount = duration.group(1).equals("-") && parts.isEmpty() ? -amounts.get(i) : amounts.get(i);
 			if (amount != 0) parts.add(formatter.unit(UNITS.get(i)).format(amount).toString());
 		}
-		return parts.isEmpty() ? "" : ListFormatter.getInstance(locale, ListFormatter.Type.UNITS, width.list).format(parts);
+		if (parts.isEmpty()) return formatter.unit(MeasureUnit.SECOND).format(0).toString();
+		return ListFormatter.getInstance(locale, ListFormatter.Type.UNITS, width.list).format(parts);
 	}
 }
